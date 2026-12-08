@@ -1,5 +1,6 @@
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
+const appointmentEvents = require('../events/appointmentEvents');
 const { STATUS_FLOW, computeFee } = require('../utils/constants');
 
 const populateDoctor = (query) => query.populate('doctorId', 'name specialization');
@@ -36,6 +37,18 @@ exports.bookAppointment = async (req, res) => {
     visitType,
     fee,
   });
+
+  // Fire-and-forget: the SMS reminder runs in the background, we do not wait for it
+  try {
+    appointmentEvents.emit('appointment-booked', {
+      appointmentNo: appointment.appointmentNo,
+      doctorName: doctor.name,
+      date: appointment.date.toISOString().slice(0, 10),
+      timeSlot: appointment.timeSlot,
+    });
+  } catch (err) {
+    console.error('[EVENT] emit failed:', err.message);
+  }
 
   res.status(201).json({ success: true, data: appointment });
 };

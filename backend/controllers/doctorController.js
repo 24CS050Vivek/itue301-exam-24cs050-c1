@@ -1,8 +1,18 @@
 const Doctor = require('../models/Doctor');
+const { cache, DOCTORS_KEY } = require('../cache/cache');
 
-// GET /api/v1/doctors  (public)
+// GET /api/v1/doctors  (public) - cached for 60s; X-Cache tells us where the answer came from
 exports.listDoctors = async (req, res) => {
-  const doctors = await Doctor.find().sort({ name: 1 });
+  const cached = cache.get(DOCTORS_KEY);
+  if (cached) {
+    res.set('X-Cache', 'HIT');
+    return res.json({ success: true, data: cached });
+  }
+
+  const doctors = await Doctor.find().sort({ name: 1 }).lean();
+  cache.set(DOCTORS_KEY, doctors);
+
+  res.set('X-Cache', 'MISS');
   res.json({ success: true, data: doctors });
 };
 
@@ -13,6 +23,9 @@ exports.toggleAvailability = async (req, res) => {
 
   doctor.isAvailable = !doctor.isAvailable;
   await doctor.save();
+
+  // Invalidate: the next GET /doctors is a MISS and shows the new availability
+  cache.del(DOCTORS_KEY);
 
   res.json({ success: true, data: doctor });
 };

@@ -117,3 +117,50 @@ Duplicate email -> 409 {"success":false,"message":"Duplicate value: email alread
 CastError       -> 400 {"success":false,"message":"Invalid _id: abc"}
 Anything else   -> 500 {"success":false,"message":"Internal server error"}
 ```
+
+## Task 5 - Caching, event-driven processing and scaling
+
+### (a) In-memory caching (`node-cache`, 60 s TTL)
+
+`GET /api/v1/doctors` stores its result under the single key `doctors:all` and sets the response header
+`X-Cache: MISS` (served from MongoDB) or `X-Cache: HIT` (served from memory).
+`PATCH /api/v1/doctors/:id` calls `cache.del('doctors:all')`, so the next GET is a MISS and shows the new availability.
+
+### (b) Response-time evidence (Postman, `GET /api/v1/doctors`)
+
+> Fill these in from your own Postman runs. Send the request once after a restart (MISS), then repeat within 60 s (HIT).
+> To get 3 MISS values, `PATCH` a doctor between runs (this clears the cache).
+
+| Run | MISS (ms) | HIT (ms) |
+|---|---|---|
+| 1 | _ | _ |
+| 2 | _ | _ |
+| 3 | _ | _ |
+| **Average** | _ | _ |
+
+Interpretation: _one sentence: a HIT skips the MongoDB query, so it should be noticeably faster than a MISS._
+
+### (c) Event-driven background work
+
+`events/appointmentEvents.js` exports one shared instance of a class that extends `EventEmitter`.
+After an appointment is saved, `POST /appointments` emits `appointment-booked` (appointmentNo, doctor name, date, time slot)
+and immediately returns `201`. `listeners/reminderListener.js` (loaded once in `server.js`) simulates a 2-second SMS and
+logs `[REMINDER] start` and `[REMINDER] done` with timestamps. Its whole body is inside `try/catch`, so a failure is logged and
+never crashes the server.
+
+Expected console order (the request line appears before `[REMINDER] done`, about 2 s earlier):
+
+```text
+[REMINDER] start <time> - MS... (Dr. ..., 2026-12-20 09:00)
+[POST] [/api/v1/appointments] [201] [..  ms]
+[REMINDER] done  <time> - SMS reminder sent for MS...
+```
+
+### (d) Scaling analysis: 3 instances behind a load balancer
+
+Each instance has its own memory, so `node-cache` becomes three separate caches: a doctor's availability change clears the cache on only the
+instance that handled the PATCH, and the other two serve stale data for up to 60 s (use Redis as a shared cache).
+The in-process `EventEmitter` only reaches listeners in the same instance, and a reminder is lost if that instance dies (use a durable queue such as BullMQ/RabbitMQ with a worker).
+The slot-clash check is a read-then-write, so two patients on different instances can both pass the `findOne` and both save: add a unique partial index on
+`{ doctorId, date, timeSlot }` for non-cancelled appointments (or an atomic upsert) so MongoDB rejects the second write with a duplicate-key 409.
+In all three cases the fix is stateless service design: keep no shared state in a server process and move it to shared stores (Redis, a queue, the database), so any instance can handle any request and instances can be added or removed freely.

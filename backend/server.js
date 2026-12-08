@@ -1,6 +1,7 @@
 require('dotenv').config();
 const app = require('./app');
 const connectDB = require('./config/db');
+require('./listeners/reminderListener'); // register the event listener once, at startup
 
 const PORT = process.env.PORT || 5000;
 

@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { apiFetch } from '../utils/api.js';
 import { API_URL, TIME_SLOTS, VISIT_TYPES, calculateFee } from '../utils/helpers.js';
 
 export default function BookAppointmentPage() {
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
   const [doctors, setDoctors] = useState([]);
   const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -11,6 +16,11 @@ export default function BookAppointmentPage() {
   const [date, setDate] = useState('');
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[0]);
   const [visitType, setVisitType] = useState('in-person');
+
+  // Submit state
+  const [submitting, setSubmitting] = useState(false);
+  const [bookedNo, setBookedNo] = useState('');
+  const [bookError, setBookError] = useState('');
 
   useEffect(() => {
     fetch(`${API_URL}/doctors`)
@@ -29,9 +39,29 @@ export default function BookAppointmentPage() {
 
   const today = new Date().toISOString().slice(0, 10);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // POST /api/v1/appointments is wired up in Task 2
+    setBookedNo('');
+    setBookError('');
+    setSubmitting(true);
+    try {
+      // The server computes the real fee; we only send the booking choices
+      const { res, data } = await apiFetch('/appointments', {
+        method: 'POST',
+        token,
+        body: { doctorId, date, timeSlot, visitType },
+      });
+      if (res.status === 401) {
+        logout();
+        return navigate('/');
+      }
+      if (!res.ok) return setBookError(data.message || 'Unable to book the appointment.');
+      setBookedNo((data.data || data).appointmentNo);
+    } catch {
+      setBookError('Unable to reach the server. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -85,7 +115,12 @@ export default function BookAppointmentPage() {
 
           <p className="fee">Payable fee: ₹{payableFee ?? '___'}</p>
 
-          <button className="btn btn-primary">Book appointment</button>
+          {bookError && <p className="msg-error">{bookError}</p>}
+          {bookedNo && <p className="msg-ok">Appointment booked! Your appointment number is <strong>{bookedNo}</strong></p>}
+
+          <button className="btn btn-primary" disabled={submitting}>
+            {submitting ? 'Booking…' : 'Book appointment'}
+          </button>
         </form>
       )}
     </section>

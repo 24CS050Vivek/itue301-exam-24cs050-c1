@@ -53,3 +53,6 @@ input:focus, select:focus { outline: 2px solid var(--teal); outline-offset: 0; b
 .appt-details { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 0; }
 .appt-details dt { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .appt-details dd { margin: 2px 0 0; font-weight: 600; }
+
+.filters { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; color: #334155; }

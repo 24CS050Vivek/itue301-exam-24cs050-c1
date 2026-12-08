@@ -74,3 +74,46 @@ Password hashes are never returned (`password` is `select: false` and responses 
 The API models resources as nouns (`/doctors`, `/appointments`) and uses the right HTTP verbs and status codes
 (`POST` creates and returns 201, `PATCH` updates, 400/401/403/404/409 for errors).
 It is not Level 3 because responses carry no hypermedia links (HATEOAS) telling the client what it can do next.
+
+## Task 4 - MongoDB / Mongoose schema design and business rules
+
+Collections (all with `{ timestamps: true }`): `User`, `Doctor`, `Appointment` (see `backend/models/`).
+Validation lives in the schemas: `required`, `unique`, `enum`, `min`/`max`, `match` (10-digit phone, email format),
+`password` is `select: false`, `email` is lowercased.
+
+Indexes on `Appointment`: `{ doctorId: 1, date: 1, timeSlot: 1 }` (slot-clash lookups) and `{ patientId: 1, date: -1 }` (my appointments, newest first).
+
+### Seed data
+
+```bash
+cd backend
+npm run seed
+```
+
+Creates 4 doctors (one with `isAvailable: false`) and a doctor login (`doctor@medislot.com` / `Doctor@123`, role set directly in the
+database). Safe to run repeatedly. Patients register through the app.
+
+### Booking and lifecycle rules
+
+| Rule | Where | Result |
+|---|---|---|
+| Doctor missing or `isAvailable: false` | `POST /appointments` | 400 |
+| Same doctor, date and time slot already has a non-cancelled appointment | `POST /appointments` | 409 |
+| `fee` = doctor's fee, or 80% (rounded) for video; client-sent `fee` ignored | `POST /appointments` | server-computed |
+| `appointmentNo` = `MS` + timestamp + 3 random digits | `POST /appointments` | unique, 201 |
+| Cancel only when status is `booked` | `PATCH /:id/cancel` | else 400 (403 if not the owner) |
+| A cancelled slot can be booked again | `POST /appointments` | clash check ignores `cancelled` |
+| Status moves forward one step: booked, checked-in, in-consultation, completed | `PATCH /:id/status` | backward or skipped move: 400 |
+| Dates are stored at midnight UTC | `validateAppointment` | same-day bookings compare equal |
+
+### Database errors mapped to JSON (no raw Mongoose errors)
+
+Real error objects passed through `middleware/errorHandler.js`:
+
+```text
+ValidationError -> 400 {"success":false,"message":"Validation failed","errors":["Specialization is required","Consultation fee must be at least 100"]}
+Phone mismatch  -> 400 {"success":false,"message":"Validation failed","errors":["Phone must be a 10-digit number"]}
+Duplicate email -> 409 {"success":false,"message":"Duplicate value: email already exists"}
+CastError       -> 400 {"success":false,"message":"Invalid _id: abc"}
+Anything else   -> 500 {"success":false,"message":"Internal server error"}
+```

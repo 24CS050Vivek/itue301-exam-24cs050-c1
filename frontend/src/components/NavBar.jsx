@@ -1,5 +1,7 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import Icon, { LogoMark } from './Icon.jsx';
+import { initials } from '../utils/helpers.js';
 
 export default function NavBar() {
   const { token, role, user, logout } = useAuth();
@@ -11,26 +13,37 @@ export default function NavBar() {
   };
 
   return (
-    <nav className="navbar">
-      <Link to="/" className="brand">
-        Medi<span>Slot</span>
-      </Link>
-      <div className="nav-links">
-        {!token && <Link to="/">Login</Link>}
-        {token && <Link to="/book">Book Appointment</Link>}
-        {token && <Link to="/my-appointments">My Appointments</Link>}
-        {token && role === 'doctor' && <Link to="/doctor">Doctor Panel</Link>}
-      </div>
-      {token && (
-        <div className="nav-user">
+    <header className="navbar">
+      <div className="navbar-inner">
+        <Link to="/" className="brand">
+          <LogoMark />
           <span>
-            {user?.name} <em>({role})</em>
+            Medi<b>Slot</b>
           </span>
-          <button className="btn btn-outline" onClick={handleLogout}>
-            Logout
-          </button>
-        </div>
-      )}
-    </nav>
+        </Link>
+
+        <nav className="nav-links">
+          {!token && <NavLink to="/">Login</NavLink>}
+          {token && <NavLink to="/book">Book Appointment</NavLink>}
+          {token && <NavLink to="/my-appointments">My Appointments</NavLink>}
+          {token && role === 'doctor' && <NavLink to="/doctor">Doctor Panel</NavLink>}
+        </nav>
+
+        {token && (
+          <div className="nav-user">
+            <div className="avatar" title={user?.email}>
+              {initials(user?.name)}
+            </div>
+            <div className="nav-user-text">
+              <strong>{user?.name}</strong>
+              <span className={`role-badge role-${role}`}>{role}</span>
+            </div>
+            <button className="btn btn-ghost btn-icon" onClick={handleLogout} aria-label="Log out" title="Log out">
+              <Icon name="logout" />
+            </button>
+          </div>
+        )}
+      </div>
+    </header>
   );
 }

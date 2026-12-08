@@ -1,4 +1,5 @@
 import { formatDate } from '../utils/helpers.js';
+import Icon from './Icon.jsx';
 
 // Colour map for the status pill
 const STATUS_COLORS = {
@@ -20,12 +21,17 @@ export default function AppointmentCard({
   fee,
   onCancel,
 }) {
+  const isVideo = visitType === 'video';
+
   return (
-    <article className="card appt-card">
+    <article className={`card appt-card ${status === 'cancelled' ? 'is-cancelled' : ''}`}>
       <header className="appt-head">
-        <h3>{appointmentNo}</h3>
+        <div>
+          <h3 className="appt-doctor">{doctorName || 'Doctor'}</h3>
+          <p className="appt-no">{appointmentNo}</p>
+        </div>
         <div className="appt-tags">
-          {visitType === 'video' && <span className="tag-video">VIDEO</span>}
+          {isVideo && <span className="tag-video">VIDEO</span>}
           <span className="pill" style={STATUS_COLORS[status] || STATUS_COLORS.cancelled}>
             {status}
           </span>
@@ -34,31 +40,35 @@ export default function AppointmentCard({
 
       <dl className="appt-details">
         <div>
-          <dt>Doctor</dt>
-          <dd>{doctorName}</dd>
-        </div>
-        <div>
-          <dt>Date</dt>
+          <dt>
+            <Icon name="calendar" size={14} /> Date
+          </dt>
           <dd>{formatDate(date)}</dd>
         </div>
         <div>
-          <dt>Time slot</dt>
+          <dt>
+            <Icon name="clock" size={14} /> Time slot
+          </dt>
           <dd>{timeSlot}</dd>
         </div>
         <div>
-          <dt>Visit type</dt>
+          <dt>
+            <Icon name={isVideo ? 'video' : 'building'} size={14} /> Visit type
+          </dt>
           <dd>{visitType}</dd>
         </div>
         <div>
           <dt>Fee</dt>
-          <dd>₹{fee}</dd>
+          <dd className="appt-fee">₹{fee}</dd>
         </div>
       </dl>
 
       {status === 'booked' && (
-        <button className="btn btn-danger" onClick={() => onCancel(appointmentNo)}>
-          Cancel
-        </button>
+        <footer className="appt-foot">
+          <button className="btn btn-danger-soft" onClick={() => onCancel(appointmentNo)}>
+            Cancel appointment
+          </button>
+        </footer>
       )}
     </article>
   );

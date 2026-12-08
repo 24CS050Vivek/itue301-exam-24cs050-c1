@@ -1,4 +1,4 @@
-﻿# MediSlot - Clinic Appointment Booking System (ITUE301, Set B)
+# MediSlot - Clinic Appointment Booking System (ITUE301, Set B)
 
 React (Vite) frontend + Express.js / MongoDB (Mongoose) backend.
 
@@ -20,14 +20,10 @@ Routes: `/` Login, `/book` (protected), `/my-appointments` (protected), `/doctor
 
 | Build | Main JS bundle | Gzip | Separate DoctorPanel chunk |
 |---|---|---|---|
-| Before lazy loading (static `import DoctorPanel`) | 269.41 kB | 85.28 kB | none |
-| After lazy loading (`React.lazy(() => import(...))`) | 270.98 kB | 85.92 kB | `DoctorPanel-*.js` 0.34 kB (gzip 0.25 kB) |
+| Before lazy loading (static `import DoctorPanel`) | 280.14 kB | 88.04 kB | none |
+| After lazy loading (`React.lazy(() => import(...))`) | 279.23 kB | 88.27 kB | `DoctorPanel-*.js` 2.89 kB (gzip 1.13 kB) |
 
-**Interpretation:** `DoctorPanel` is currently only a heading and a placeholder, so the chunk is tiny and the main
-bundle does not shrink (it grows ~1.5 kB for the lazy/Suspense plumbing). The benefit of the split is structural:
-as the doctor tools grow, that code stays out of every patient's download. Verified in the production build that
-the `DoctorPanel` chunk is requested only when a doctor opens `/doctor`; a patient is redirected to
-`/my-appointments` and never downloads it.
+**Interpretation:** the doctor tools (queue and availability switches) now live in their own 2.89 kB chunk, so the main bundle that every patient downloads is about 0.9 kB smaller (280.14 to 279.23 kB). Verified in the production build that the `DoctorPanel` chunk is requested only when a doctor opens `/doctor`; a patient is redirected to `/my-appointments` and never downloads it.
 
 ## Backend - run steps
 
@@ -62,6 +58,7 @@ npm start                 # or: node server.js  ->  http://localhost:5000/api/v1
 | GET | `/appointments/my` | Patient | The logged-in patient's appointments |
 | PATCH | `/appointments/:id/cancel` | Owner only | Cancel own appointment (403 if not the owner) |
 | PATCH | `/appointments/:id/status` | Doctor | Move to the next status |
+| GET | `/appointments` | Doctor | The clinic queue: every appointment, soonest first (used by the Doctor Panel) |
 
 Middleware (each in its own file under `backend/middleware/`):
 `requestLogger` (global, logs `[METHOD] [PATH] [STATUS] [ms]` on `res.on('finish')`), `authGuard` (Bearer JWT,
@@ -91,8 +88,16 @@ cd backend
 npm run seed
 ```
 
-Creates 4 doctors (one with `isAvailable: false`) and a doctor login (`doctor@medislot.com` / `Doctor@123`, role set directly in the
-database). Safe to run repeatedly. Patients register through the app.
+Creates a small demo dataset: 4 doctors (one with `isAvailable: false`), 3 accounts and 5 appointments (one per status).
+All accounts share the password `Medislot@123` (override with `SEED_PASSWORD`); the doctor role is set directly in the database:
+
+| Email | Role |
+|---|---|
+| 24cs050@charusat.edu.in | patient (3 appointments) |
+| vivekmaheshwari11@gmail.com | patient (2 appointments) |
+| 24cs069@charusat.edu.in | doctor |
+
+Safe to run repeatedly (records are matched by name, email or appointment number and updated). New patients register through the app.
 
 ### Booking and lifecycle rules
 

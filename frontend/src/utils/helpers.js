@@ -16,3 +16,21 @@ export function formatDate(value) {
   const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
   return `${dd}/${mm}/${d.getUTCFullYear()}`;
 }
+
+// "Dr. Asha Mehta" -> "AM"
+export function initials(name = '') {
+  return name
+    .replace(/^dr\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('');
+}
+
+// Status lifecycle used by the doctor panel
+export const NEXT_STEP = {
+  booked: { next: 'checked-in', label: 'Check in' },
+  'checked-in': { next: 'in-consultation', label: 'Start consultation' },
+  'in-consultation': { next: 'completed', label: 'Complete' },
+};

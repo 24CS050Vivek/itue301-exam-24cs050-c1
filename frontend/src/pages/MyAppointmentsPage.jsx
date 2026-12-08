@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import AppointmentCard from '../components/AppointmentCard.jsx';
+import Icon from '../components/Icon.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiFetch } from '../utils/api.js';
 
@@ -8,7 +9,7 @@ const STATUS_OPTIONS = ['All', 'booked', 'checked-in', 'in-consultation', 'compl
 const TYPE_OPTIONS = ['All', 'in-person', 'video'];
 
 export default function MyAppointmentsPage() {
-  const { token, logout } = useAuth();
+  const { token, user, logout } = useAuth();
   const navigate = useNavigate();
 
   const [appointments, setAppointments] = useState([]);
@@ -51,8 +52,10 @@ export default function MyAppointmentsPage() {
       if (res.status === 401) return handleUnauthorized();
       if (!res.ok) return setCancelError(data.message || 'Unable to cancel the appointment.');
       const updated = data.data || data;
-      // Update just this appointment in state: no full re-fetch
-      setAppointments((prev) => prev.map((a) => (a._id === target._id ? { ...a, ...updated, doctorId: updated.doctorId?.name ? updated.doctorId : a.doctorId } : a)));
+      // Update just this appointment in state from the response: no full re-fetch
+      setAppointments((prev) =>
+        prev.map((a) => (a._id === target._id ? { ...a, ...updated, doctorId: updated.doctorId?.name ? updated.doctorId : a.doctorId } : a))
+      );
     } catch {
       setCancelError('Unable to cancel the appointment. Please try again.');
     }
@@ -63,22 +66,60 @@ export default function MyAppointmentsPage() {
     (a) => (status === 'All' || a.status === status) && (type === 'All' || a.visitType === type)
   );
 
+  // Quick stats, derived from the fetched array
+  const upcoming = appointments.filter((a) => a.status === 'booked' || a.status === 'checked-in' || a.status === 'in-consultation').length;
+  const completed = appointments.filter((a) => a.status === 'completed').length;
+
   return (
     <section>
-      <h2>My appointments</h2>
+      <div className="page-head page-head-row">
+        <div>
+          <h1>My appointments</h1>
+          <p className="muted">Hello {user?.name?.split(' ')[0]}, here is everything you have booked.</p>
+        </div>
+        <Link to="/book" className="btn btn-primary">
+          New appointment <Icon name="arrow" />
+        </Link>
+      </div>
 
-      {loading && <p className="muted">Loading your appointments…</p>}
-      {!loading && error && <p className="msg-error">{error}</p>}
+      {loading && (
+        <>
+          <p className="loading-line">
+            <span className="spinner" /> Loading your appointments…
+          </p>
+          <div className="grid">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="card skeleton" />
+            ))}
+          </div>
+        </>
+      )}
+      {!loading && error && <p className="msg msg-error">{error}</p>}
 
       {!loading && !error && (
         <>
-          <div className="filters">
+          <div className="stats">
+            <div className="stat">
+              <strong>{appointments.length}</strong>
+              <span>Total</span>
+            </div>
+            <div className="stat">
+              <strong>{upcoming}</strong>
+              <span>Active</span>
+            </div>
+            <div className="stat">
+              <strong>{completed}</strong>
+              <span>Completed</span>
+            </div>
+          </div>
+
+          <div className="filters card">
             <label>
               Status
               <select value={status} onChange={(e) => setStatus(e.target.value)}>
                 {STATUS_OPTIONS.map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {s === 'All' ? 'All statuses' : s}
                   </option>
                 ))}
               </select>
@@ -88,22 +129,27 @@ export default function MyAppointmentsPage() {
               <select value={type} onChange={(e) => setType(e.target.value)}>
                 {TYPE_OPTIONS.map((t) => (
                   <option key={t} value={t}>
-                    {t}
+                    {t === 'All' ? 'All visit types' : t}
                   </option>
                 ))}
               </select>
             </label>
-            <span className="muted">
+            <span className="muted filter-count">
               Showing {visible.length} of {appointments.length}
             </span>
           </div>
 
-          {cancelError && <p className="msg-error">{cancelError}</p>}
+          {cancelError && <p className="msg msg-error">{cancelError}</p>}
 
           {visible.length === 0 ? (
-            <p className="muted">
-              {appointments.length === 0 ? 'You have no appointments yet.' : 'No appointments match your filters.'}
-            </p>
+            <div className="empty">
+              <p>{appointments.length === 0 ? 'You have no appointments yet.' : 'No appointments match your filters.'}</p>
+              {appointments.length === 0 && (
+                <Link to="/book" className="btn btn-primary">
+                  Book your first appointment
+                </Link>
+              )}
+            </div>
           ) : (
             <div className="grid">
               {visible.map((a) => (

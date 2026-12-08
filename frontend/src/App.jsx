@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import NavBar from './components/NavBar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -10,10 +10,13 @@ import MyAppointmentsPage from './pages/MyAppointmentsPage.jsx';
 const DoctorPanel = lazy(() => import('./pages/DoctorPanel.jsx'));
 
 export default function App() {
+  // The login screen is full-bleed and has its own branding, so it has no navbar
+  const isLogin = useLocation().pathname === '/';
+
   return (
     <>
-      <NavBar />
-      <main className="container">
+      {!isLogin && <NavBar />}
+      <main className={isLogin ? 'full' : 'container'}>
         <Routes>
           <Route path="/" element={<LoginPage />} />
           <Route
@@ -36,7 +39,7 @@ export default function App() {
             path="/doctor"
             element={
               <ProtectedRoute role="doctor">
-                <Suspense fallback={<p className="muted">Loading doctor tools…</p>}>
+                <Suspense fallback={<p className="loading-line"><span className="spinner" /> Loading doctor tools…</p>}>
                   <DoctorPanel />
                 </Suspense>
               </ProtectedRoute>

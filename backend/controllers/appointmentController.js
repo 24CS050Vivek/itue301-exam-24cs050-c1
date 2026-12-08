@@ -28,15 +28,24 @@ exports.bookAppointment = async (req, res) => {
   const fee = computeFee(doctor.consultationFee, visitType);
 
   // (d) + (e) unique appointment number, save, 201
-  const appointment = await Appointment.create({
-    appointmentNo: generateAppointmentNo(),
-    patientId: req.user.id,
-    doctorId,
-    date,
-    timeSlot,
-    visitType,
-    fee,
-  });
+  let appointment;
+  try {
+    appointment = await Appointment.create({
+      appointmentNo: generateAppointmentNo(),
+      patientId: req.user.id,
+      doctorId,
+      date,
+      timeSlot,
+      visitType,
+      fee,
+    });
+  } catch (err) {
+    // Two requests passed the check above at the same moment: the unique index let only one win
+    if (err.code === 11000 && err.keyPattern && err.keyPattern.timeSlot) {
+      return res.status(409).json({ success: false, message: 'This slot is already booked for the selected doctor' });
+    }
+    throw err;
+  }
 
   // Fire-and-forget: the SMS reminder runs in the background, we do not wait for it
   try {

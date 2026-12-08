@@ -101,7 +101,9 @@ export default function MyAppointmentsPage() {
           {cancelError && <p className="msg-error">{cancelError}</p>}
 
           {visible.length === 0 ? (
-            <p className="muted">No appointments match your filters.</p>
+            <p className="muted">
+              {appointments.length === 0 ? 'You have no appointments yet.' : 'No appointments match your filters.'}
+            </p>
           ) : (
             <div className="grid">
               {visible.map((a) => (

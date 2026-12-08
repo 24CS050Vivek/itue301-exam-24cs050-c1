@@ -21,7 +21,7 @@ Routes: `/` Login, `/book` (protected), `/my-appointments` (protected), `/doctor
 | Build | Main JS bundle | Gzip | Separate DoctorPanel chunk |
 |---|---|---|---|
 | Before lazy loading (static `import DoctorPanel`) | 269.41 kB | 85.28 kB | none |
-| After lazy loading (`React.lazy(() => import(...))`) | 270.94 kB | 85.91 kB | `DoctorPanel-*.js` 0.34 kB (gzip 0.25 kB) |
+| After lazy loading (`React.lazy(() => import(...))`) | 270.98 kB | 85.92 kB | `DoctorPanel-*.js` 0.34 kB (gzip 0.25 kB) |
 
 **Interpretation:** `DoctorPanel` is currently only a heading and a placeholder, so the chunk is tiny and the main
 bundle does not shrink (it grows ~1.5 kB for the lazy/Suspense plumbing). The benefit of the split is structural:
@@ -82,6 +82,7 @@ Validation lives in the schemas: `required`, `unique`, `enum`, `min`/`max`, `mat
 `password` is `select: false`, `email` is lowercased.
 
 Indexes on `Appointment`: `{ doctorId: 1, date: 1, timeSlot: 1 }` (slot-clash lookups) and `{ patientId: 1, date: -1 }` (my appointments, newest first).
+The first one is also **unique for non-cancelled appointments** (partial index), so MongoDB itself rejects a double booking even when two requests pass the `findOne` check at the same moment; the controller turns that duplicate-key error into the same `409`. Cancelled slots are ignored, so they can be booked again.
 
 ### Seed data
 
@@ -161,6 +162,7 @@ Expected console order (the request line appears before `[REMINDER] done`, about
 Each instance has its own memory, so `node-cache` becomes three separate caches: a doctor's availability change clears the cache on only the
 instance that handled the PATCH, and the other two serve stale data for up to 60 s (use Redis as a shared cache).
 The in-process `EventEmitter` only reaches listeners in the same instance, and a reminder is lost if that instance dies (use a durable queue such as BullMQ/RabbitMQ with a worker).
-The slot-clash check is a read-then-write, so two patients on different instances can both pass the `findOne` and both save: add a unique partial index on
-`{ doctorId, date, timeSlot }` for non-cancelled appointments (or an atomic upsert) so MongoDB rejects the second write with a duplicate-key 409.
+The slot-clash `findOne` check is a read-then-write, so two patients on different instances can both pass it and both save (I reproduced this with parallel requests); the fix, now in the code, is a unique partial index on
+`{ doctorId, date, timeSlot }` for non-cancelled appointments, so MongoDB rejects the second write with a duplicate-key error that is returned as a 409 (the database is the single source of truth, which is why this works across any number of instances).
 In all three cases the fix is stateless service design: keep no shared state in a server process and move it to shared stores (Redis, a queue, the database), so any instance can handle any request and instances can be added or removed freely.
+

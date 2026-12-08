@@ -23,8 +23,16 @@ const appointmentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Slot-clash lookups: same doctor + date + time slot
-appointmentSchema.index({ doctorId: 1, date: 1, timeSlot: 1 });
+// Slot-clash lookups: same doctor + date + time slot.
+// Unique for non-cancelled appointments only, so the DATABASE rejects a double booking even when two
+// requests pass the findOne check at the same moment. A cancelled slot can be booked again.
+appointmentSchema.index(
+  { doctorId: 1, date: 1, timeSlot: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: { $in: ['booked', 'checked-in', 'in-consultation', 'completed'] } },
+  }
+);
 // "My appointments", newest first
 appointmentSchema.index({ patientId: 1, date: -1 });
 
